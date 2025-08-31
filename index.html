@@ -1,16 +1,85 @@
-
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Agendamento Studio</title>
-  <link rel="stylesheet" href="style.css">
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f0f2f5;
+      margin: 0;
+      padding: 0;
+    }
+    .container {
+      max-width: 480px;
+      margin: 32px auto;
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+      padding: 24px;
+    }
+    h2 {
+      text-align: center;
+      color: #0078D7;
+    }
+    .calendario {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      margin-bottom: 18px;
+    }
+    .dia {
+      padding: 10px 0;
+      border-radius: 6px;
+      text-align: center;
+      cursor: pointer;
+      font-weight: bold;
+      transition: background 0.2s;
+    }
+    .dia.disponivel { background: #c6f7d0; color: #1a7f37; }
+    .dia.agendado { background: #cce3fa; color: #005fa3; }
+    .dia.indisponivel { background: #f7d6d6; color: #c00; cursor: not-allowed; }
+    .dia.selecionado { border: 2px solid #0078D7; }
+    label { display: block; margin-top: 12px; }
+    input, select {
+      width: 100%;
+      padding: 8px;
+      margin-top: 4px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      font-size: 16px;
+    }
+    button {
+      width: 100%;
+      margin-top: 18px;
+      padding: 12px;
+      background: #0078D7;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    #pixPagamento {
+      text-align: center;
+      margin-top: 24px;
+      background: #eef3fb;
+      border-radius: 8px;
+      padding: 16px;
+    }
+    #mensagem {
+      margin-top: 16px;
+      text-align: center;
+      color: #0078D7;
+      font-weight: bold;
+    }
+  </style>
 </head>
 <body>
   <div class="container">
     <h2>Agende seu horário</h2>
-    <div id="calendario"></div>
+    <div id="calendario" class="calendario"></div>
     <form id="formAgendamento" style="display:none;">
       <label for="nome">Nome:</label>
       <input type="text" id="nome" required>
@@ -22,11 +91,84 @@
     </form>
     <div id="pixPagamento" style="display:none;">
       <h3>Pague 50% via Pix</h3>
-      <img src="qrcode.png" alt="QR Code Pix">
+      <img src="qrcode.png" alt="QR Code Pix" width="180">
       <p>Após o pagamento, seu agendamento será confirmado!</p>
     </div>
     <div id="mensagem"></div>
   </div>
-  <script src="app.js"></script>
+  <script>
+    // Simulação de disponibilidade (em produção, viria do backend)
+    const diasMes = new Date(new Date().getFullYear(), new Date().getMonth()+1, 0).getDate();
+    const disponibilidade = {};
+    for(let i=1; i<=diasMes; i++) {
+      // Exemplo: dias pares disponíveis, ímpares agendados, 7 e 14 indisponíveis
+      if(i === 7 || i === 14) disponibilidade[i] = {status: 'indisponivel'};
+      else if(i % 2 === 0) disponibilidade[i] = {status: 'disponivel', horarios: ['10:00', '14:00', '16:00']};
+      else disponibilidade[i] = {status: 'agendado', horarios: ['14:00']};
+    }
+
+    let diaSelecionado = null;
+
+    function renderCalendario() {
+      const calendario = document.getElementById('calendario');
+      calendario.innerHTML = '';
+      for(let i=1; i<=diasMes; i++) {
+        const dia = document.createElement('div');
+        dia.className = 'dia ' + disponibilidade[i].status;
+        dia.textContent = i;
+        dia.setAttribute('tabindex', disponibilidade[i].status === 'disponivel' ? '0' : '-1');
+        dia.setAttribute('aria-label', `Dia ${i} - ${disponibilidade[i].status}`);
+        if(disponibilidade[i].status === 'disponivel') {
+          dia.onclick = () => selecionarDia(i);
+        } else if(disponibilidade[i].status === 'agendado') {
+          dia.onclick = () => mostrarHorariosAgendados(i);
+        }
+        calendario.appendChild(dia);
+      }
+    }
+
+    function selecionarDia(dia) {
+      diaSelecionado = dia;
+      document.querySelectorAll('.dia').forEach(d => d.classList.remove('selecionado'));
+      document.querySelectorAll('.dia')[dia-1].classList.add('selecionado');
+      document.getElementById('formAgendamento').style.display = 'block';
+      document.getElementById('mensagem').textContent = '';
+      // Preenche horários disponíveis
+      const horarios = disponibilidade[dia].horarios || [];
+      const horarioSelect = document.getElementById('horario');
+      horarioSelect.innerHTML = '';
+      horarios.forEach(h => {
+        const opt = document.createElement('option');
+        opt.value = h;
+        opt.textContent = h;
+        horarioSelect.appendChild(opt);
+      });
+    }
+
+    function mostrarHorariosAgendados(dia) {
+      document.getElementById('formAgendamento').style.display = 'none';
+      document.getElementById('pixPagamento').style.display = 'none';
+      const horarios = disponibilidade[dia].horarios || [];
+      document.getElementById('mensagem').textContent = `Horário agendado: ${horarios.join(', ')}`;
+    }
+
+    document.getElementById('formAgendamento').addEventListener('submit', function(e){
+      e.preventDefault();
+      // Validação simples
+      const nome = document.getElementById('nome').value.trim();
+      const email = document.getElementById('email').value.trim();
+      const horario = document.getElementById('horario').value;
+      if(!nome || !email || !horario) {
+        document.getElementById('mensagem').textContent = 'Preencha todos os campos!';
+        return;
+      }
+      // Simula pagamento Pix
+      document.getElementById('pixPagamento').style.display = 'block';
+      document.getElementById('mensagem').textContent = 'Aguarde a confirmação do pagamento Pix!';
+      // Aqui você integraria o Pix e, após confirmação, atualizaria o calendário
+    });
+
+    renderCalendario();
+  </script>
 </body>
 </html>
